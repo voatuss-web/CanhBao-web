@@ -1,0 +1,1644 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Hệ thống Giám sát Té ngã</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.2/dist/chart.umd.min.js"></script>
+
+    <script>
+        (function() {
+            try {
+                // Tải chủ đề
+                const currentTheme = localStorage.getItem('theme');
+                if (currentTheme === 'dark-mode') {
+                    document.documentElement.classList.add('dark-mode');
+                }
+                // Tải ngôn ngữ
+                const currentLang = localStorage.getItem('language') || 'vi';
+                document.documentElement.setAttribute('data-lang', currentLang);
+            } catch (e) {
+                console.error('Loi khi ap dung chu de hoac ngon ngu:', e);
+            }
+        })();
+    </script>
+    
+    <style>
+        /* --- Cài đặt Biến Màu (Variables) --- */
+        :root {
+            /* Light Mode */
+            --bg-primary: #f8f9fa; /* Rất sáng */
+            --bg-secondary: white;
+            --text-primary: #212529; /* Đen đậm */
+            --text-secondary: #6c757d; /* Xám */
+            --accent-color: #007bff; /* Xanh dương (Blue) */
+            --border-color: #dee2e6;
+            --shadow-color: rgba(0, 0, 0, 0.08);
+            --alert-normal: #28a745; /* Xanh lá */
+            --alert-danger: #dc3545; /* Đỏ */
+            --alert-error: #ffc107; /* Vàng */
+        }
+        
+        /* Dark Mode */
+        html.dark-mode {
+            --bg-primary: #121212; 
+            --bg-secondary: #1e1e1e; 
+            --text-primary: #f8f9fa; 
+            --text-secondary: #adb5bd;
+            --accent-color: #17a2b8; /* Xanh ngọc (Cyan) */
+            --border-color: #343a40;
+            --shadow-color: rgba(0, 0, 0, 0.4);
+            --alert-normal: #28a745;
+            --alert-danger: #dc3545;
+            --alert-error: #ffc107;
+        }
+
+        /* --- Thiết lập chung & Phông chữ --- */
+        body {
+            font-family: 'Roboto', 'Segoe UI', Arial, sans-serif;
+            background-color: var(--bg-primary); 
+            color: var(--text-primary); 
+            margin: 0;
+            padding: 0;
+            transition: background-color 0.4s, color 0.4s; 
+            font-size: 16px; 
+            line-height: 1.6;
+        }
+        
+        /* --- Header & Navigation --- */
+        #header {
+            background-color: var(--bg-secondary);
+            padding: 10px 30px;
+            border-bottom: 1px solid var(--border-color);
+            display: flex;
+            gap: 20px;
+            box-shadow: 0 1px 3px var(--shadow-color);
+            align-items: center;
+        }
+        .nav-button {
+            background: none;
+            border: none;
+            color: var(--text-secondary);
+            font-size: 1.1em;
+            padding: 8px 15px;
+            cursor: pointer;
+            transition: color 0.3s, background-color 0.3s, border-radius 0.3s;
+            border-radius: 4px;
+            font-weight: 500;
+        }
+        .nav-button:hover {
+            color: var(--accent-color);
+            background-color: rgba(0, 123, 255, 0.1);
+        }
+        .nav-button.active {
+            color: var(--accent-color);
+            border-bottom: 3px solid var(--accent-color);
+            background-color: rgba(0, 123, 255, 0.05);
+            font-weight: 700;
+        }
+        
+        /* --- Trạng thái Chính --- */
+        #main-status {
+            text-align: center;
+            padding: 30px;
+            margin: 20px 0;
+            box-shadow: 0 4px 10px var(--shadow-color);
+            color: white;
+            transition: background-color 0.5s;
+        }
+        #status-message {
+            font-size: 2.8em;
+            font-weight: 900;
+            margin-bottom: 5px;
+        }
+        #alert-details {
+            font-size: 1.3em; 
+            font-weight: 500;
+        }
+        .normal #main-status { background-color: var(--alert-normal); }
+        .alert #main-status { background-color: var(--alert-danger); animation: pulse-red 1s infinite alternate; }
+        .error #main-status { background-color: var(--alert-error); color: #212529; animation: pulse-yellow 1s infinite alternate; }
+        
+        @keyframes pulse-red {
+            from { box-shadow: 0 0 15px rgba(220, 53, 69, 0.8); }
+            to { box-shadow: 0 0 25px rgba(220, 53, 69, 1); }
+        }
+        @keyframes pulse-yellow {
+            from { box-shadow: 0 0 15px rgba(255, 193, 7, 0.8); }
+            to { box-shadow: 0 0 25px rgba(255, 193, 7, 1); }
+        }
+
+        /* --- Vùng Nội dung và Bộ lọc --- */
+        #content-container {
+            width: 90%;
+            max-width: 1400px;
+            margin: 20px auto;
+        }
+        
+        #filter-bar {
+            background-color: var(--bg-secondary);
+            padding: 15px 30px;
+            display: flex;
+            align-items: center;
+            gap: 20px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            box-shadow: 0 1px 3px var(--shadow-color);
+        }
+        #filter-bar label {
+            font-weight: 500;
+            color: var(--text-primary);
+        }
+        #filter-bar input[type="date"] {
+            padding: 8px 12px;
+            border: 1px solid var(--border-color);
+            background-color: var(--bg-primary);
+            color: var(--text-primary);
+            border-radius: 4px;
+            transition: border-color 0.3s;
+        }
+        #filter-bar input[type="date"]:focus {
+            border-color: var(--accent-color);
+            outline: none;
+        }
+        
+        /* --- Lịch sử Sự kiện --- */
+        #events-content h3 {
+            font-size: 1.8em;
+            color: var(--accent-color);
+            margin-bottom: 20px;
+            font-weight: 500;
+        }
+        #history-container {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+            gap: 25px;
+        }
+        .alert-item {
+            background-color: var(--bg-secondary);
+            border-radius: 10px;
+            overflow: hidden;
+            box-shadow: 0 4px 12px var(--shadow-color);
+            padding: 15px;
+            border: 1px solid var(--border-color);
+            transition: transform 0.3s;
+        }
+        .alert-item:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 6px 16px var(--shadow-color);
+        }
+        
+        /* Ảnh Vuông */
+        .alert-item img {
+            width: 100%;
+            height: 250px;
+            object-fit: cover;
+            border-radius: 6px;
+            margin-bottom: 15px;
+        }
+        
+        .item-header {
+            color: var(--text-primary);
+            font-size: 1.1em;
+            font-weight: 700;
+            margin-bottom: 10px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .tag-red {
+            background-color: var(--alert-danger);
+            color: white;
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 0.9em;
+            font-weight: 500;
+        }
+        .item-details span {
+            color: var(--text-secondary);
+            display: block;
+            font-size: 0.9em;
+            margin-bottom: 4px;
+        }
+        .item-actions {
+            margin-top: 15px;
+            display: flex;
+            gap: 10px;
+        }
+        .item-actions button {
+            flex-grow: 1;
+            background-color: var(--accent-color);
+            color: white;
+            padding: 10px 12px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: 500;
+            transition: background-color 0.2s;
+        }
+        .item-actions button:hover {
+            background-color: #0056b3;
+        }
+
+        /* --- Thống kê, Biểu đồ & Bảng --- */
+        #stats-content {
+            background-color: var(--bg-secondary);
+            border-radius: 10px;
+            padding: 30px;
+            box-shadow: 0 4px 12px var(--shadow-color);
+        }
+        #stats-content h3 {
+            font-size: 1.8em;
+            color: var(--accent-color);
+            padding-bottom: 10px;
+            margin-bottom: 20px;
+            font-weight: 500;
+        }
+        .range-switch { display: inline-flex; border: 1px solid var(--border-color); border-radius: 6px; overflow: hidden; margin: 0 0 12px; }
+        .range-switch button { background: var(--bg-secondary); color: var(--text-primary); border: 0; border-right: 1px solid var(--border-color); padding: 9px 20px; cursor: pointer; font-weight: 500; font-size: 1em; }
+        .range-switch button:last-child { border-right: 0; }
+        .range-switch button.active { background: var(--accent-color); color: #fff; }
+        #range-summary { margin: 0 0 20px; color: var(--text-secondary); font-weight: 500; }
+        #chart-container, #hour-chart-container {
+            width: 100%;
+            margin-bottom: 40px;
+            height: 400px;
+        }
+        #stats-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 1em;
+            margin-top: 20px;
+        }
+        #stats-table th, #stats-table td {
+            border: 1px solid var(--border-color);
+            padding: 15px;
+            text-align: left;
+            color: var(--text-primary);
+        }
+        #stats-table th {
+            background-color: var(--bg-primary);
+            font-weight: 700;
+            text-transform: uppercase;
+        }
+        
+        /* --- Theme Switch & Language Switch --- */
+        .switch-group {
+            margin-left: auto;
+            display: flex;
+            align-items: center;
+            gap: 20px;
+        }
+        .theme-switch, .lang-switch {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            color: var(--text-primary);
+            font-size: 0.95em;
+        }
+
+        /* Style cho Language Switch */
+        .lang-switch button {
+            background: var(--bg-primary);
+            border: 1px solid var(--border-color);
+            color: var(--text-secondary);
+            padding: 5px 10px;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: background-color 0.2s, color 0.2s;
+        }
+        .lang-switch button.active {
+            background-color: var(--accent-color);
+            color: white;
+            border-color: var(--accent-color);
+        }
+
+        /* --- CSS MỚI CHO NÚT CHUYỂN ĐỔI CHỦ ĐỀ ĐẸP HƠN --- */
+        .switch {
+            position: relative;
+            display: inline-block;
+            width: 50px;
+            height: 26px;
+        }
+        .switch input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+
+        .slider {
+            position: absolute;
+            cursor: pointer;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: var(--border-color);
+            transition: 0.4s;
+            border-radius: 34px;
+            box-shadow: inset 0 0 5px rgba(0,0,0,0.1);
+        }
+
+        .slider:before {
+            position: absolute;
+            content: "";
+            height: 20px;
+            width: 20px;
+            left: 3px;
+            bottom: 3px;
+            background-color: white;
+            transition: 0.4s;
+            border-radius: 50%;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.4);
+        }
+
+        input:checked + .slider {
+            background-color: var(--accent-color);
+        }
+
+        input:checked + .slider:before {
+            transform: translateX(24px);
+        }
+        /* --- KẾT THÚC CSS MỚI --- */
+        
+        .hidden {
+            display: none;
+        }
+        .status-badge {
+            display: inline-block;
+            padding: 3px 12px;
+            border-radius: 12px;
+            font-size: 0.85em;
+            font-weight: 500;
+            margin-bottom: 10px;
+            color: white;
+            background: var(--text-secondary);
+        }
+        .status-badge.st-wait { background: var(--alert-error); color: #212529; }
+        .status-badge.st-cancel { background: var(--text-secondary); }
+        .status-badge.st-a { background: #fd7e14; }
+        .status-badge.st-b { background: var(--alert-danger); }
+        .status-badge.st-done { background: var(--alert-normal); }
+        .status-badge.st-open { background: var(--alert-danger); }
+
+        #cancel-overlay {
+            display: none;
+            position: fixed;
+            inset: 0;
+            z-index: 1000;
+            background: rgba(220, 53, 69, 0.94);
+            align-items: center;
+            justify-content: center;
+            animation: pulse-red 1s infinite alternate;
+        }
+        #cancel-overlay.show { display: flex; }
+        .cancel-box { text-align: center; color: white; padding: 30px; max-width: 640px; }
+        .cancel-title { font-size: 3em; font-weight: 900; }
+        .cancel-text { font-size: 1.4em; margin: 15px 0; }
+        .cancel-count { font-size: 4em; font-weight: 900; margin-bottom: 25px; }
+        #cancel-btn {
+            font-size: 2em;
+            font-weight: 900;
+            padding: 20px 70px;
+            border: none;
+            border-radius: 12px;
+            background: white;
+            color: #dc3545;
+            cursor: pointer;
+        }
+        #cancel-btn:hover { background: #f1f1f1; }
+        .hidden-by-filter {
+            display: none;
+        }
+        .done-btn.armed { background: #b00020 !important; color: #fff !important; }
+        /* --- Còi báo động --- */
+        .siren-toggle {
+            background: var(--bg-primary);
+            border: 1px solid var(--border-color);
+            color: var(--text-primary);
+            padding: 5px 12px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-weight: 500;
+        }
+        .siren-toggle span { display: none; }
+        .siren-toggle.locked { border-color: var(--alert-error); }
+        .siren-toggle.locked .s-locked { display: inline; }
+        .siren-toggle.on .s-on { display: inline; }
+        .siren-toggle.off .s-off { display: inline; }
+        #siren-stop {
+            display: none;
+            position: fixed;
+            left: 50%;
+            bottom: 24px;
+            transform: translateX(-50%);
+            z-index: 1100;
+            font-size: 1.6em;
+            font-weight: 900;
+            padding: 18px 40px;
+            border: 4px solid white;
+            border-radius: 14px;
+            background: #b00020;
+            color: white;
+            cursor: pointer;
+            box-shadow: 0 0 30px rgba(0,0,0,0.6);
+            animation: pulse-red 0.5s infinite alternate;
+        }
+        #siren-stop.ringing { display: block; }
+        .item-actions button:disabled {
+            background-color: var(--alert-normal);
+            cursor: default;
+        }
+
+        /* --- Demo Mode Banner & Responsive --- */
+        #header { flex-wrap: wrap; }
+        #demo-banner {
+            background-color: var(--bg-secondary);
+            border-bottom: 1px solid var(--border-color);
+            padding: 10px 30px;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            font-size: 0.95em;
+            color: var(--text-secondary);
+        }
+        .demo-pill {
+            display: inline-block;
+            background: rgba(0, 123, 255, 0.12);
+            color: var(--accent-color);
+            border: 1px solid var(--accent-color);
+            border-radius: 999px;
+            padding: 2px 10px;
+            font-weight: 700;
+            font-size: 0.85em;
+            margin-right: 8px;
+        }
+        .demo-actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+        .demo-btn {
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            padding: 6px 14px;
+            cursor: pointer;
+            font-weight: 600;
+            font-size: 0.92em;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            transition: opacity 0.2s, transform 0.1s;
+        }
+        .demo-btn:hover { opacity: 0.9; }
+        .demo-btn:active { transform: scale(0.98); }
+        .demo-btn.primary {
+            background: var(--alert-danger);
+            border-color: var(--alert-danger);
+            color: #fff;
+        }
+        /* Image preview modal for SVG demo snapshots */
+        #img-modal {
+            display: none;
+            position: fixed;
+            inset: 0;
+            z-index: 1200;
+            background: rgba(0, 0, 0, 0.78);
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+        #img-modal.show { display: flex; }
+        #img-modal img {
+            max-width: 92vw;
+            max-height: 82vh;
+            border-radius: 10px;
+            box-shadow: 0 8px 30px rgba(0, 0, 0, 0.5);
+            background: #1e293b;
+        }
+        #img-modal-close {
+            position: fixed;
+            top: 18px;
+            right: 22px;
+            background: #fff;
+            color: #111;
+            border: none;
+            border-radius: 50%;
+            width: 38px;
+            height: 38px;
+            font-size: 1.3em;
+            font-weight: 700;
+            cursor: pointer;
+        }
+        @media (max-width: 720px) {
+            #header, #demo-banner, #filter-bar { padding: 10px 16px; }
+            #status-message { font-size: 1.9em; }
+            .switch-group { margin-left: 0; width: 100%; justify-content: flex-start; flex-wrap: wrap; gap: 10px; }
+            #filter-bar { flex-wrap: wrap; gap: 10px; }
+        }
+    </style>
+</head>
+<body class="normal">
+    
+    <div id="header">
+        <button id="events-tab" class="nav-button active" onclick="showTab('events')" data-lang-key="events_tab">Sự kiện</button>
+        <button id="stats-tab" class="nav-button" onclick="showTab('stats')" data-lang-key="stats_tab">Thống kê</button>
+
+        <div class="switch-group">
+            <button id="siren-toggle" class="siren-toggle locked" onclick="Siren.toggle()">
+                <span class="s-locked" data-lang-key="siren_locked">🔇 Bấm để bật còi</span>
+                <span class="s-on" data-lang-key="siren_on">🔔 Còi: BẬT</span>
+                <span class="s-off" data-lang-key="siren_off">🔕 Còi: TẮT</span>
+            </button>
+            <div class="lang-switch">
+                <button onclick="setLanguage('vi')" id="lang-vi" class="active">🇻🇳 VI</button>
+                <button onclick="setLanguage('en')" id="lang-en">🇺🇸 EN</button>
+            </div>
+
+            <div class="theme-switch">
+                ☀️
+                <label class="switch">
+                    <input type="checkbox" id="theme-toggle">
+                    <span class="slider"></span>
+                </label>
+                🌙
+            </div>
+        </div>
+    </div>
+
+    <div id="demo-banner">
+        <div>
+            <span class="demo-pill" data-lang-key="demo_badge">DEMO</span>
+            <span data-lang-key="demo_note">Giao diện xem trước với dữ liệu mẫu (không kết nối camera thật).</span>
+        </div>
+        <div class="demo-actions">
+            <button class="demo-btn primary" onclick="DemoBackend.simulateFall()" data-lang-key="demo_simulate">🚨 Mô phỏng té ngã</button>
+            <button class="demo-btn" onclick="DemoBackend.resetData()" data-lang-key="demo_reset">↺ Đặt lại dữ liệu</button>
+        </div>
+    </div>
+
+    <div id="filter-bar">
+        <label for="date-filter" data-lang-key="filter_label">Lọc theo Ngày:</label>
+        <input type="date" id="date-filter" onchange="filterEvents()">
+    </div>
+
+    <div id="main-status">
+        <div id="status-message" data-lang-key="status_normal">TRẠNG THÁI: BÌNH THƯỜNG</div>
+        <div id="alert-details" data-lang-key="details_normal">Hệ thống đang giám sát...</div>
+    </div>
+
+    <div id="content-container">
+        
+        <div id="events-content">
+            <h3 data-lang-key="history_title">Lịch sử Té ngã</h3>
+            <div id="history-container">
+                </div>
+        </div>
+
+        <div id="stats-content" class="hidden">
+            <h3 data-lang-key="stats_chart_title">Thống kê Lịch sử Rơi</h3>
+
+            <div id="range-switch" class="range-switch">
+                <button data-range="1" onclick="setRange(1)" data-lang-key="range_1">Hôm nay</button>
+                <button data-range="7" onclick="setRange(7)" data-lang-key="range_7" class="active">7 ngày</button>
+                <button data-range="30" onclick="setRange(30)" data-lang-key="range_30">30 ngày</button>
+            </div>
+            <div id="range-summary"></div>
+
+            <div id="chart-container">
+                <canvas id="fallChart"></canvas>
+            </div>
+
+            <div id="hour-chart-container">
+                <canvas id="hourChart"></canvas>
+            </div>
+            
+            <h3 style="margin-top: 40px;" data-lang-key="stats_table_title">Bảng Chi tiết</h3>
+            <table id="stats-table">
+                <thead>
+                    <tr>
+                        <th data-lang-key="table_date">Ngày</th>
+                        <th data-lang-key="table_count">Số lần Rơi</th>
+                        <th data-lang-key="table_avg_speed">Nhanh / Từ từ</th>
+                        <th data-lang-key="table_last_event">Sự kiện Cuối</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    </tbody>
+            </table>
+        </div>
+    </div>
+
+    <button id="siren-stop" onclick="Siren.stop()" data-lang-key="siren_stop">🔇 TẮT CÒI</button>
+
+    <div id="cancel-overlay">
+        <div class="cancel-box">
+            <div class="cancel-title" data-lang-key="cancel_title">PHÁT HIỆN TÉ NGÃ!</div>
+            <div class="cancel-text" data-lang-key="cancel_text">Bạn có ổn không? Hệ thống sẽ gửi cảnh báo cho người thân sau:</div>
+            <div class="cancel-count"><span id="cancel-count">10</span> <span data-lang-key="cancel_secs">giây</span></div>
+            <button id="cancel-btn" onclick="imOk()" data-lang-key="cancel_btn">TÔI ỔN</button>
+        </div>
+    </div>
+
+    <div id="img-modal" onclick="closeImageModal(event)">
+        <button id="img-modal-close" onclick="closeImageModal()" aria-label="Close">×</button>
+        <img id="img-modal-pic" alt="Fall snapshot preview">
+    </div>
+
+    <script>
+        // --- CÒI BÁO ĐỘNG (Web Audio, không cần file âm thanh) ---
+        var Siren = (function () {
+            var MAX_MS = 120000;           // tự tắt sau 2 phút
+            var ctx = null, oscs = [], timer = null, killTimer = null, ringing = false;
+            var enabled = true;
+            try { enabled = localStorage.getItem('siren') !== 'off'; } catch (e) {}
+
+            function ensureCtx() {
+                if (!ctx) {
+                    var AC = window.AudioContext || window.webkitAudioContext;
+                    if (!AC) return null;
+                    ctx = new AC();
+                }
+                return ctx;
+            }
+            function refreshUI() {
+                var b = document.getElementById('siren-toggle');
+                if (!b) return;
+                var state = !enabled ? 'off' : ((ctx && ctx.state === 'running') ? 'on' : 'locked');
+                b.className = 'siren-toggle ' + state;
+            }
+            // Trình duyệt chỉ cho phát âm thanh sau khi người dùng bấm/gõ phím 1 lần
+            function unlock() {
+                var c = ensureCtx();
+                if (c && c.state === 'suspended') c.resume().then(refreshUI, refreshUI);
+                refreshUI();
+            }
+            function beep() {            // bíp thử 0,4 giây để kiểm tra âm lượng
+                var c = ensureCtx(); if (!c) return;
+                var o = c.createOscillator(), g = c.createGain();
+                o.type = 'square'; o.frequency.value = 1200; g.gain.value = 0.6;
+                o.connect(g); g.connect(c.destination);
+                o.start(); o.stop(c.currentTime + 0.4);
+            }
+            function start() {
+                if (!enabled || ringing) return;
+                var c = ensureCtx(); if (!c) return;
+                if (c.state === 'suspended') c.resume().then(refreshUI, refreshUI);
+                var gain = c.createGain();
+                gain.gain.value = 1.0;   // tối đa; âm lượng thật do loa/máy quyết định
+                gain.connect(c.destination);
+                // Hai sóng vuông lệch tông -> âm chói, xuyên tường
+                oscs = [c.createOscillator(), c.createOscillator()];
+                oscs.forEach(function (o) {
+                    o.type = 'square';
+                    var g = c.createGain(); g.gain.value = 0.5;
+                    o.connect(g); g.connect(gain);
+                    o.start();
+                });
+                oscs._gain = gain;
+                var hi = false;
+                function tick() {
+                    hi = !hi;
+                    var f = hi ? 1500 : 800;   // kiểu còi hú 2 tông
+                    oscs[0].frequency.setValueAtTime(f, c.currentTime);
+                    oscs[1].frequency.setValueAtTime(f * 1.5, c.currentTime);
+                }
+                tick();
+                timer = setInterval(tick, 350);
+                killTimer = setTimeout(stop, MAX_MS);
+                ringing = true;
+                document.getElementById('siren-stop').classList.add('ringing');
+            }
+            function stop() {
+                clearInterval(timer); clearTimeout(killTimer);
+                oscs.forEach(function (o) { try { o.stop(); } catch (e) {} });
+                try { if (oscs._gain) oscs._gain.disconnect(); } catch (e) {}
+                oscs = []; ringing = false;
+                var b = document.getElementById('siren-stop');
+                if (b) b.classList.remove('ringing');
+            }
+            function toggle() {
+                var c = ensureCtx();
+                if (!enabled) {
+                    enabled = true; unlock(); beep();
+                } else if (c && c.state === 'running') {
+                    enabled = false; stop();
+                } else {
+                    unlock(); beep();        // đang bị khóa: bấm lần này để mở khóa
+                }
+                try { localStorage.setItem('siren', enabled ? 'on' : 'off'); } catch (e) {}
+                refreshUI();
+            }
+            ['pointerdown', 'keydown'].forEach(function (ev) {
+                document.addEventListener(ev, unlock, { once: true });
+            });
+            document.addEventListener('DOMContentLoaded', refreshUI);
+            return { start: start, stop: stop, toggle: toggle, unlock: unlock };
+        })();
+
+        // --- DEMO BACKEND (chạy hoàn toàn trên trình duyệt cho GitHub Pages) ---
+        var DemoBackend = (function () {
+            var STORAGE_KEY = 'canhbao_demo_alerts_v1';
+            var handlers = {};
+
+            function makeSnapshot(label, timeStr, kind) {
+                var accent = kind === 'Nhanh' ? '#ef4444' : '#f59e0b';
+                var svg = '<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360" viewBox="0 0 640 360">'
+                    + '<rect width="640" height="360" fill="#0f172a"/>'
+                    + '<rect x="18" y="18" width="604" height="324" rx="10" fill="none" stroke="#334155" stroke-width="2" stroke-dasharray="6 6"/>'
+                    + '<line x1="20" y1="278" x2="620" y2="278" stroke="#475569" stroke-width="2"/>'
+                    // Pose wireframe (person lying on floor)
+                    + '<circle cx="205" cy="242" r="20" fill="none" stroke="' + accent + '" stroke-width="4"/>'
+                    + '<line x1="225" y1="248" x2="345" y2="256" stroke="' + accent + '" stroke-width="6" stroke-linecap="round"/>'
+                    + '<line x1="255" y1="250" x2="292" y2="215" stroke="' + accent + '" stroke-width="4" stroke-linecap="round"/>'
+                    + '<line x1="255" y1="250" x2="220" y2="268" stroke="' + accent + '" stroke-width="4" stroke-linecap="round"/>'
+                    + '<line x1="345" y1="256" x2="420" y2="246" stroke="' + accent + '" stroke-width="5" stroke-linecap="round"/>'
+                    + '<line x1="420" y1="246" x2="478" y2="262" stroke="' + accent + '" stroke-width="5" stroke-linecap="round"/>'
+                    + '<line x1="345" y1="256" x2="412" y2="269" stroke="' + accent + '" stroke-width="5" stroke-linecap="round"/>'
+                    + '<line x1="412" y1="269" x2="466" y2="270" stroke="' + accent + '" stroke-width="5" stroke-linecap="round"/>'
+                    + '<circle cx="205" cy="242" r="4" fill="#38bdf8"/>'
+                    + '<circle cx="255" cy="250" r="4" fill="#38bdf8"/>'
+                    + '<circle cx="345" cy="256" r="4" fill="#38bdf8"/>'
+                    + '<circle cx="420" cy="246" r="4" fill="#38bdf8"/>'
+                    + '<rect x="172" y="198" width="322" height="84" rx="6" fill="none" stroke="' + accent + '" stroke-width="2" opacity="0.65"/>'
+                    // HUD text
+                    + '<text x="34" y="48" fill="#e2e8f0" font-family="Arial, sans-serif" font-size="18" font-weight="bold">CAM 01 · DEMO SNAPSHOT</text>'
+                    + '<text x="34" y="72" fill="#94a3b8" font-family="Arial, sans-serif" font-size="14">' + timeStr + '</text>'
+                    + '<rect x="478" y="30" width="128" height="30" rx="6" fill="' + accent + '"/>'
+                    + '<text x="542" y="50" fill="#ffffff" font-family="Arial, sans-serif" font-size="13" font-weight="bold" text-anchor="middle">' + label + '</text>'
+                    + '<text x="320" y="320" fill="#64748b" font-family="Arial, sans-serif" font-size="14" text-anchor="middle">MediaPipe Pose Landmarker (Sample Visualization)</text>'
+                    + '</svg>';
+                return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+            }
+
+            function fmtServerTime(d) {
+                var p = function (n) { return String(n).padStart(2, '0'); };
+                return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate())
+                    + ' ' + p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds());
+            }
+
+            function buildSeedAlerts() {
+                var now = new Date();
+                var specs = [
+                    { daysAgo: 0, hour: 8, min: 15, speed: 'Nhanh', status: 'Da xu ly', msg: 'Phat hien nga nhanh o phong khach (mau)' },
+                    { daysAgo: 1, hour: 21, min: 42, speed: 'Tu tu', status: 'Da bao A', msg: 'Guc xuong cham gan giuong ngu (mau)' },
+                    { daysAgo: 2, hour: 14, min: 10, speed: 'Nhanh', status: 'Bao nham', msg: 'Nguoi dung cui nhat do vat - da huy (mau)' },
+                    { daysAgo: 3, hour: 6, min: 55, speed: 'Tu tu', status: 'Da xu ly', msg: 'Nga tu tu khi di ve sinh (mau)' },
+                    { daysAgo: 5, hour: 19, min: 28, speed: 'Nhanh', status: 'Da bao B', msg: 'Leo thang canh bao sau 120s chua phan hoi (mau)' },
+                    { daysAgo: 6, hour: 11, min: 5, speed: 'Nhanh', status: 'Da xu ly', msg: 'Truot chan gan khu vuc bep (mau)' },
+                    { daysAgo: 9, hour: 16, min: 33, speed: 'Tu tu', status: 'Da xu ly', msg: 'Nam tren san qua 8 giay (mau)' },
+                    { daysAgo: 14, hour: 22, min: 12, speed: 'Nhanh', status: 'Da xu ly', msg: 'Phat hien te nga ban dem (mau)' }
+                ];
+                return specs.map(function (s, idx) {
+                    var d = new Date(now);
+                    d.setDate(now.getDate() - s.daysAgo);
+                    d.setHours(s.hour, s.min, (idx * 7) % 60, 0);
+                    var ts = fmtServerTime(d);
+                    var tag = s.speed === 'Nhanh' ? 'FAST FALL' : 'GRADUAL';
+                    return {
+                        id: specs.length - idx,
+                        created_at: ts,
+                        speed: s.speed,
+                        status: s.status,
+                        message: s.msg,
+                        image_url: makeSnapshot(tag, ts, s.speed)
+                    };
+                });
+            }
+
+            function loadList() {
+                try {
+                    var raw = localStorage.getItem(STORAGE_KEY);
+                    if (raw) {
+                        var parsed = JSON.parse(raw);
+                        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+                    }
+                } catch (e) {}
+                var seed = buildSeedAlerts();
+                saveList(seed);
+                return seed;
+            }
+
+            function saveList(list) {
+                try { localStorage.setItem(STORAGE_KEY, JSON.stringify(list)); } catch (e) {}
+            }
+
+            function emitLocal(ev, payload) {
+                (handlers[ev] || []).forEach(function (fn) { fn(payload); });
+            }
+
+            function getAlerts() {
+                return loadList().slice().sort(function (a, b) { return b.id - a.id; });
+            }
+
+            function updateStatus(id, status) {
+                var list = loadList();
+                var found = list.find(function (x) { return String(x.id) === String(id); });
+                if (!found) return null;
+                found.status = status;
+                saveList(list);
+                emitLocal('alert_updated', found);
+                return found;
+            }
+
+            function simulateFall() {
+                var list = loadList();
+                var nextId = list.reduce(function (m, x) { return Math.max(m, Number(x.id) || 0); }, 0) + 1;
+                var now = new Date();
+                var ts = fmtServerTime(now);
+                var kind = Math.random() < 0.65 ? 'Nhanh' : 'Tu tu';
+                var rec = {
+                    id: nextId,
+                    created_at: ts,
+                    speed: kind,
+                    status: 'Dang cho huy',
+                    cancel_seconds: 10,
+                    message: kind === 'Nhanh'
+                        ? 'Mo phong: phat hien te nga nhanh (demo)'
+                        : 'Mo phong: phat hien guc xuong cham (demo)',
+                    image_url: makeSnapshot(kind === 'Nhanh' ? 'SIMULATED' : 'GRADUAL SIM', ts, kind)
+                };
+                list.unshift(rec);
+                saveList(list);
+                emitLocal('fall_alert', rec);
+                // Nếu hết 10s mà người dùng chưa bấm "Tôi ổn", tự chuyển sang "Da bao A"
+                setTimeout(function () {
+                    var current = loadList().find(function (x) { return x.id === rec.id; });
+                    if (current && current.status === 'Dang cho huy') {
+                        updateStatus(rec.id, 'Da bao A');
+                    }
+                }, 10500);
+            }
+
+            function resetData() {
+                try { localStorage.removeItem(STORAGE_KEY); } catch (e) {}
+                location.reload();
+            }
+
+            var socket = {
+                connected: true,
+                on: function (ev, fn) {
+                    if (!handlers[ev]) handlers[ev] = [];
+                    handlers[ev].push(fn);
+                },
+                emit: function () {}
+            };
+
+            return {
+                socket: socket,
+                getAlerts: getAlerts,
+                updateStatus: updateStatus,
+                simulateFall: simulateFall,
+                resetData: resetData,
+                triggerConnect: function () { emitLocal('connect'); }
+            };
+        })();
+
+        var socket = DemoBackend.socket;
+
+
+
+        var alertTimeout;
+        var fallHistory = []; 
+        var fallChart; 
+        var hourChart; 
+        var statsRange = 7;   // 1 = hôm nay, 7, 30
+        
+        // --- Dữ liệu Dịch (Translation Data) ---
+        const translations = {
+            'vi': {
+                'events_tab': 'Sự kiện',
+                'stats_tab': 'Thống kê',
+                'filter_label': 'Lọc theo Ngày:',
+                'history_title': 'Lịch sử Té ngã',
+                'stats_chart_title': 'Thống kê Lịch sử Rơi',
+                'stats_table_title': 'Bảng Chi tiết',
+                'table_date': 'Ngày',
+                'table_count': 'Số lần Rơi',
+                'table_avg_speed': 'Nhanh / Từ từ',
+                'table_last_event': 'Sự kiện Cuối',
+                'download': 'Tải ảnh về',
+                'view_image': 'Xem ảnh',
+                'fall_tag': 'TÉ NGÃ',
+                'status_normal': 'TRẠNG THÁI: BÌNH THƯỜNG',
+                'details_normal': 'Hệ thống đang giám sát...',
+                'status_alert': 'CẢNH BÁO: TÉ NGÃ KHẨN CẤP!',
+                'details_speed': 'Kiểu ngã: ',
+                'kind_fast': 'Nhanh',
+                'kind_slow': 'Từ từ',
+                'kind_unknown': 'Không rõ',
+                'details_message': '. Thông báo: ',
+                'status_error': 'CẢNH BÁO LỖI HỆ THỐNG!',
+                'details_error': 'Mất kết nối với máy chủ Flask/Camera.',
+                'chart_title': 'Số lần Té ngã trong 7 ngày gần nhất',
+                'hour_chart_title': 'Số lần té ngã theo giờ trong ngày',
+                'range_1': 'Hôm nay',
+                'range_7': '7 ngày',
+                'range_30': '30 ngày',
+                'chart_title_n': 'Số lần té ngã trong {n} ngày gần nhất',
+                'sum_cases': 'ca',
+                'hour_axis': 'Giờ trong ngày',
+                'hour_peak': 'nhiều nhất lúc ',
+                'chart_y_axis': 'Số lần (Lần)',
+                'chart_x_axis': 'Ngày',
+                'no_data': 'Chưa có dữ liệu rơi nào được ghi nhận.',
+                'mark_done': 'Đánh dấu đã xử lý',
+                'siren_locked': '🔇 Bấm để bật còi',
+                'siren_on': '🔔 Còi: BẬT',
+                'siren_off': '🔕 Còi: TẮT',
+                'siren_stop': '🔇 TẮT CÒI',
+                'status_done': 'Đã xử lý ✓',
+                'open_count': ' · Cảnh báo chưa xử lý: ',
+                'confirm_done': 'Bấm lần nữa để xác nhận',
+                'speed_unit': 'khung hình/giây',
+                'st_wait': 'Đang chờ xác nhận tại chỗ',
+                'st_cancel': 'Báo nhầm (đã hủy)',
+                'st_a': 'Đã báo người thân A',
+                'st_b': 'Đã báo người thân B (leo thang)',
+                'st_done': 'Đã xử lý',
+                'st_open': 'Chưa xử lý',
+                'cancel_title': 'PHÁT HIỆN TÉ NGÃ!',
+                'cancel_text': 'Bạn có ổn không? Hệ thống sẽ gửi cảnh báo cho người thân sau:',
+                'cancel_secs': 'giây',
+                'cancel_btn': 'TÔI ỔN',
+                'demo_badge': 'DEMO',
+                'demo_note': 'Giao diện xem trước với dữ liệu mẫu (không kết nối camera thật).',
+                'demo_simulate': '🚨 Mô phỏng té ngã',
+                'demo_reset': '↺ Đặt lại dữ liệu'
+            },
+            'en': {
+                'events_tab': 'Events',
+                'stats_tab': 'Statistics',
+                'filter_label': 'Filter by Date:',
+                'history_title': 'Fall History',
+                'stats_chart_title': 'Fall History Statistics',
+                'stats_table_title': 'Detailed Table',
+                'table_date': 'Date',
+                'table_count': 'Fall Count',
+                'table_avg_speed': 'Fast / Gradual',
+                'table_last_event': 'Last Event',
+                'download': 'Download Image',
+                'view_image': 'View Image',
+                'fall_tag': 'FALL ALERT',
+                'status_normal': 'STATUS: NORMAL',
+                'details_normal': 'System is monitoring...',
+                'status_alert': 'CRITICAL ALERT: FALL DETECTED!',
+                'details_speed': 'Fall type: ',
+                'kind_fast': 'Fast',
+                'kind_slow': 'Gradual',
+                'kind_unknown': 'Unknown',
+                'details_message': '. Message: ',
+                'status_error': 'SYSTEM ERROR ALERT!',
+                'details_error': 'Lost connection to Flask/Camera server.',
+                'chart_title': 'Fall Count over Last 7 Days',
+                'hour_chart_title': 'Falls by hour of day',
+                'range_1': 'Today',
+                'range_7': '7 days',
+                'range_30': '30 days',
+                'chart_title_n': 'Fall count over the last {n} days',
+                'sum_cases': 'cases',
+                'hour_axis': 'Hour of day',
+                'hour_peak': 'most at ',
+                'chart_y_axis': 'Count (Times)',
+                'chart_x_axis': 'Date',
+                'no_data': 'No fall data has been recorded yet.',
+                'mark_done': 'Mark as handled',
+                'siren_locked': '🔇 Click to enable siren',
+                'siren_on': '🔔 Siren: ON',
+                'siren_off': '🔕 Siren: OFF',
+                'siren_stop': '🔇 STOP SIREN',
+                'status_done': 'Handled ✓',
+                'open_count': ' · Unhandled alerts: ',
+                'confirm_done': 'Tap again to confirm',
+                'speed_unit': 'frames/s',
+                'st_wait': 'Waiting for local confirmation',
+                'st_cancel': 'False alarm (cancelled)',
+                'st_a': 'Contact A notified',
+                'st_b': 'Contact B notified (escalated)',
+                'st_done': 'Handled',
+                'st_open': 'Unhandled',
+                'cancel_title': 'FALL DETECTED!',
+                'cancel_text': 'Are you OK? Your contacts will be alerted in:',
+                'cancel_secs': 'seconds',
+                'cancel_btn': "I'M OK",
+                'demo_badge': 'DEMO',
+                'demo_note': 'Interactive preview with sample data (no live camera backend).',
+                'demo_simulate': '🚨 Simulate fall',
+                'demo_reset': '↺ Reset data'
+            }
+        };
+
+        // --- Logic Ngôn ngữ ---
+        function setLanguage(lang) {
+            document.documentElement.setAttribute('data-lang', lang);
+            localStorage.setItem('language', lang);
+            updateTextContent(lang);
+            
+            // Cập nhật trạng thái nút
+            document.getElementById('lang-vi').classList.remove('active');
+            document.getElementById('lang-en').classList.remove('active');
+            document.getElementById(`lang-${lang}`).classList.add('active');
+
+            // Cập nhật biểu đồ và bảng nếu đang ở tab stats
+            if (!document.getElementById('stats-content').classList.contains('hidden')) {
+                updateStatsTable();
+                updateFallChart();
+                updateHourChart();
+            }
+        }
+
+        function updateTextContent(lang) {
+            const langData = translations[lang];
+            
+            // Cập nhật tất cả các phần tử có data-lang-key
+            document.querySelectorAll('[data-lang-key]').forEach(element => {
+                const key = element.getAttribute('data-lang-key');
+                if (langData[key]) {
+                    element.textContent = langData[key];
+                }
+            });
+            
+            // Cập nhật chữ trong các thẻ sự kiện đã có
+            document.querySelectorAll('.alert-item').forEach(it => {
+                const sp = it.querySelector('[data-role="speed"]');
+                const ms = it.querySelector('[data-role="msg"]');
+                if (sp) sp.textContent = langData['details_speed'] + ' ' + kindText(it.dataset.speed, langData);
+                if (ms) ms.textContent = langData['details_message'] + ' ' + (it.dataset.msg || '');
+            });
+
+            // Cập nhật trạng thái hệ thống
+            const currentStatus = document.body.className;
+            let statusKey, detailsKey;
+            
+            if (currentStatus === 'normal') {
+                statusKey = 'status_normal';
+                detailsKey = 'details_normal';
+            } else if (currentStatus === 'error') {
+                statusKey = 'status_error';
+                detailsKey = 'details_error';
+            } else { // alert
+                // Nếu đang ở trạng thái alert, giữ nguyên thông báo chi tiết vì nó chứa biến data
+                refreshBanner();
+                return;
+            }
+            
+            document.getElementById('status-message').textContent = langData[statusKey];
+            document.getElementById('alert-details').textContent = langData[detailsKey];
+        }
+
+        // --- Logic Xử lý Trạng thái Hệ thống ---
+        function setSystemStatus(status, message, details) {
+            document.body.className = status;
+            document.getElementById('status-message').textContent = message;
+            document.getElementById('alert-details').textContent = details;
+        }
+
+        // Kiểu ngã lưu trong DB: 'Nhanh' | 'Tu tu' (bản ghi cũ là số đo -> 'Không rõ')
+        function fallKind(raw) {
+            raw = String(raw || '');
+            if (raw === 'Nhanh') return 'fast';
+            if (raw === 'Tu tu') return 'slow';
+            if (raw.includes('khung') || raw.includes('px/frame')) return 'unknown';
+            return 'raw';
+        }
+        function kindText(raw, L) {
+            const k = fallKind(raw);
+            return k === 'raw' ? String(raw || '') : L['kind_' + k];
+        }
+
+        // Banner phản ánh các cảnh báo CHƯA ĐÓNG (không tự về "bình thường" theo giờ)
+        function refreshBanner() {
+            if (document.body.className === 'error') return;
+            const L = translations[document.documentElement.getAttribute('data-lang') || 'vi'];
+            const open = fallHistory.filter(h => !isClosed(h.status));
+            if (open.length === 0) { resetStatus(); return; }
+            const last = open[open.length - 1];
+            let details = L['details_speed'] + kindText(last.speedText, L) + L['details_message'] + (last.message || '');
+            if (open.length > 1) details += L['open_count'] + open.length;
+            setSystemStatus('alert', L['status_alert'], details);
+        }
+
+        function resetStatus() {
+            const lang = document.documentElement.getAttribute('data-lang') || 'vi';
+            const langData = translations[lang];
+            setSystemStatus('normal', langData['status_normal'], langData['details_normal']);
+        }
+
+        // --- Logic Chuyển tab ---
+        function showTab(tabName) {
+            document.getElementById('events-content').classList.add('hidden');
+            document.getElementById('stats-content').classList.add('hidden');
+            document.getElementById('events-tab').classList.remove('active');
+            document.getElementById('stats-tab').classList.remove('active');
+
+            document.getElementById(tabName + '-content').classList.remove('hidden');
+            document.getElementById(tabName + '-tab').classList.add('active');
+            
+            if (tabName === 'stats') {
+                updateStatsTable();
+                updateFallChart();
+                updateHourChart();
+            }
+        }
+        
+        // --- Logic SocketIO ---
+        socket.on('connect', function() {
+            console.log('Da ket noi toi may chu!');
+            resetStatus();
+            loadHistory();
+        });
+        
+        socket.on('disconnect', function() {
+            console.log('Mat ket noi voi may chu.');
+            const lang = document.documentElement.getAttribute('data-lang') || 'vi';
+            const langData = translations[lang];
+            setSystemStatus('error', langData['status_error'], langData['details_error']);
+        });
+        
+        var knownIds = new Set();
+        var cancelTimer = null;
+
+        const STATUS_KEYS = {
+            'Dang cho huy': 'st_wait',
+            'Bao nham': 'st_cancel',
+            'Da bao A': 'st_a',
+            'Da bao B': 'st_b',
+            'Da xu ly': 'st_done',
+            'Chua xu ly': 'st_open'
+        };
+        function statusKey(s) { return STATUS_KEYS[s] || 'st_open'; }
+        function isClosed(s) { return s === 'Da xu ly' || s === 'Bao nham'; }
+
+        function pad2(n) { return String(n).padStart(2, '0'); }
+        function localDateKey(d) { return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`; }
+        function fmtDay(key) { return new Date(key + 'T00:00:00').toLocaleDateString('vi-VN'); }
+        function parseServerTime(s) {
+            const d = s ? new Date(String(s).replace(' ', 'T')) : new Date();
+            return isNaN(d) ? new Date() : d;
+        }
+
+        // Nạp lại lịch sử từ database (khi mở trang / khi kết nối lại)
+        function loadHistory() {
+            Promise.resolve(DemoBackend.getAlerts())
+                .then(list => {
+                    // API trả về mới nhất trước; thêm từ cũ -> mới để prepend ra đúng thứ tự
+                    list.forEach(a => { if (knownIds.has(a.id)) applyStatus(a.id, a.status); });
+                    list.slice().reverse().forEach(a => registerAlert(a, false));
+                    filterEvents();
+                    refreshBanner();
+                    // Tải lại trang giữa lúc đang đếm ngược: hiện lại nút "Tôi ổn" + còi
+                    const pending = list.find(a => a.status === 'Dang cho huy');
+                    if (pending) {
+                        const age = (Date.now() - parseServerTime(pending.created_at)) / 1000;
+                        if (age > -30 && age < 10) {
+                            showCancelOverlay({ id: pending.id, cancel_seconds: Math.max(1, Math.ceil(10 - Math.max(age, 0))) });
+                            Siren.start();
+                        }
+                    }
+                })
+                .catch(e => console.error('Loi khi nap lich su:', e));
+        }
+
+        function registerAlert(data, live) {
+            if (data.id != null) {
+                if (knownIds.has(data.id)) return;
+                knownIds.add(data.id);
+            }
+            const when = parseServerTime(data.created_at);
+            const speedText = String(data.speed || '');
+
+            fallHistory.push({
+                id: data.id,
+                status: data.status,
+                time: when,
+                dateKey: localDateKey(when),
+                kind: fallKind(speedText),
+                message: data.message,
+                speedText: speedText,
+                imageUrl: data.image_url
+            });
+
+            addAlertToHistory(data, when);
+
+            if (live) {
+                const lang = document.documentElement.getAttribute('data-lang') || 'vi';
+                const langData = translations[lang];
+                const detailsMessage = langData['details_speed'] + kindText(data.speed, langData) + langData['details_message'] + data.message;
+                refreshBanner();
+                if (data.status === 'Dang cho huy') showCancelOverlay(data);
+                if (!document.getElementById('stats-content').classList.contains('hidden')) { updateStatsTable(); updateFallChart(); updateHourChart(); }
+                if (!isClosed(data.status)) Siren.start();
+            }
+        }
+
+        socket.on('fall_alert', function(data) {
+            registerAlert(data, true);
+        });
+
+        socket.on('alert_updated', function(rec) {
+            applyStatus(rec.id, rec.status);
+            const ov = document.getElementById('cancel-overlay');
+            if (ov.dataset.id == rec.id && rec.status !== 'Dang cho huy') hideCancelOverlay();
+            if (isClosed(rec.status)) Siren.stop();
+        });
+
+        // --- Màn hình đếm ngược "Tôi ổn" ---
+        function showCancelOverlay(data) {
+            const ov = document.getElementById('cancel-overlay');
+            if (data.id != null) ov.dataset.id = data.id; else delete ov.dataset.id;
+            let left = data.cancel_seconds || 10;
+            const countEl = document.getElementById('cancel-count');
+            countEl.textContent = left;
+            ov.classList.add('show');
+            clearInterval(cancelTimer);
+            cancelTimer = setInterval(() => {
+                left--;
+                countEl.textContent = Math.max(left, 0);
+                if (left <= 0) hideCancelOverlay();
+            }, 1000);
+        }
+
+        function hideCancelOverlay() {
+            clearInterval(cancelTimer);
+            document.getElementById('cancel-overlay').classList.remove('show');
+        }
+
+        function imOk() {
+            const id = document.getElementById('cancel-overlay').dataset.id;
+            Siren.stop();
+            hideCancelOverlay();
+            if (id) {
+                DemoBackend.updateStatus(id, 'Bao nham');
+            }
+        }
+
+        // Hàm thêm sự kiện vào lưới
+        function addAlertToHistory(data, when) {
+            const historyContainer = document.getElementById('history-container');
+            const timeString = when.toLocaleTimeString('vi-VN');
+            const dateString = when.toLocaleDateString('vi-VN');
+            const lang = document.documentElement.getAttribute('data-lang') || 'vi';
+            const langData = translations[lang];
+            const sk = statusKey(data.status);
+            const closed = isClosed(data.status);
+
+            const newAlert = document.createElement('div');
+            newAlert.className = 'alert-item';
+            newAlert.dataset.date = localDateKey(when);
+            if (data.id != null) newAlert.dataset.id = data.id;
+            newAlert.dataset.speed = data.speed;
+            newAlert.dataset.msg = data.message;
+
+            const doneButton = data.id != null
+                ? `<button class="done-btn" data-lang-key="mark_done" style="${closed ? 'display:none' : ''}" onclick="markDone(${data.id}, this)">${langData['mark_done']}</button>`
+                : '';
+
+            newAlert.innerHTML = `
+                <div class="item-header">
+                    ${dateString} ${timeString}
+                    <span class="tag-red" data-lang-key="fall_tag">${langData['fall_tag']}</span>
+                </div>
+                <div class="status-badge ${sk.replace('st_', 'st-')}" data-lang-key="${sk}">${langData[sk]}</div>
+                <img src="${data.image_url}" alt="Fall alert image" loading="lazy" onerror="this.onerror=null;this.src='data:image/svg+xml;utf8,<svg xmlns=%22http://www.w3.org/2000/svg%22 width=%22320%22 height=%22180%22><rect width=%22100%25%22 height=%22100%25%22 fill=%22%23777%22/><text x=%2250%25%22 y=%2250%25%22 fill=%22white%22 font-size=%2216%22 text-anchor=%22middle%22>Anh da bi xoa</text></svg>'">
+                <div class="item-details">
+                    <span data-role="speed">${langData['details_speed']} ${kindText(data.speed, langData)}</span>
+                    <span data-role="msg">${langData['details_message']} ${data.message}</span>
+                </div>
+                <div class="item-actions">
+                    <button data-lang-key="download" onclick="downloadImage('${data.image_url}')">${langData['download']}</button>
+                    <button data-lang-key="view_image" onclick="openImageModal('${data.image_url}')">${langData['view_image']}</button>
+                    ${doneButton}
+                </div>
+            `;
+
+            historyContainer.prepend(newAlert);
+            filterEvents();
+        }
+
+        // --- Đánh dấu đã xử lý ---
+        function markDone(id, btn) {
+            const L = () => translations[document.documentElement.getAttribute('data-lang') || 'vi'];
+            if (btn.dataset.armed !== '1') {   // lần bấm đầu: chỉ yêu cầu xác nhận
+                btn.dataset.armed = '1';
+                btn.classList.add('armed');
+                btn.textContent = L()['confirm_done'];
+                btn._t = setTimeout(() => {
+                    btn.dataset.armed = '';
+                    btn.classList.remove('armed');
+                    btn.textContent = L()['mark_done'];
+                }, 4000);
+                return;
+            }
+            clearTimeout(btn._t);
+            btn.disabled = true;
+            const rec = DemoBackend.updateStatus(id, 'Da xu ly');
+            if (rec) applyStatus(rec.id, rec.status);
+            else btn.disabled = false;
+        }
+
+        function applyStatus(id, status) {
+            const entry = fallHistory.find(h => h.id == id);
+            if (entry) entry.status = status;
+            if (isClosed(status)) Siren.stop();
+            refreshBanner();
+            if (!document.getElementById('stats-content').classList.contains('hidden')) { updateStatsTable(); updateFallChart(); updateHourChart(); }
+
+            const item = document.querySelector(`.alert-item[data-id="${id}"]`);
+            if (!item) return;
+            const lang = document.documentElement.getAttribute('data-lang') || 'vi';
+            const sk = statusKey(status);
+
+            const badge = item.querySelector('.status-badge');
+            if (badge) {
+                badge.className = 'status-badge ' + sk.replace('st_', 'st-');
+                badge.setAttribute('data-lang-key', sk);
+                badge.textContent = translations[lang][sk];
+            }
+            const btn = item.querySelector('.done-btn');
+            if (btn) {
+                btn.disabled = false;
+                btn.style.display = isClosed(status) ? 'none' : '';
+            }
+        }
+
+        // --- Khoảng thời gian thống kê (Hôm nay / 7 ngày / 30 ngày) ---
+        function rangeKeys() {
+            const keys = [];
+            for (let i = statsRange - 1; i >= 0; i--) {
+                const d = new Date();
+                d.setDate(d.getDate() - i);
+                keys.push(localDateKey(d));
+            }
+            return keys;   // cũ -> mới, gồm cả những ngày không có ca nào
+        }
+        function inRange(h) { return h.dateKey >= rangeKeys()[0]; }
+
+        function updateRangeSummary() {
+            const L = translations[document.documentElement.getAttribute('data-lang') || 'vi'];
+            let total = 0, fast = 0, slow = 0;
+            fallHistory.forEach(h => {
+                if (h.status === 'Bao nham' || !inRange(h)) return;
+                total++;
+                if (h.kind === 'fast') fast++; else if (h.kind === 'slow') slow++;
+            });
+            document.getElementById('range-summary').textContent =
+                L['range_' + statsRange] + ': ' + total + ' ' + L['sum_cases'] +
+                ' · ' + L['kind_fast'] + ': ' + fast + ' · ' + L['kind_slow'] + ': ' + slow;
+        }
+
+        function setRange(n) {
+            statsRange = n;
+            document.querySelectorAll('#range-switch button').forEach(b =>
+                b.classList.toggle('active', Number(b.dataset.range) === n));
+            updateStatsTable();
+            updateFallChart();
+            updateHourChart();
+        }
+
+        // --- Logic Thống kê: Bảng ---
+        function getDailyStats() {
+            return fallHistory.reduce((acc, curr) => {
+                if (curr.status === 'Bao nham') return acc;  // báo nhầm không tính vào thống kê
+                if (!inRange(curr)) return acc;
+                const k = curr.dateKey;
+                if (!acc[k]) {
+                    acc[k] = { count: 0, fast: 0, slow: 0, lastEvent: curr.time };
+                }
+                acc[k].count++;
+                if (curr.kind === 'fast') acc[k].fast++;
+                else if (curr.kind === 'slow') acc[k].slow++;
+                if (curr.time > acc[k].lastEvent) acc[k].lastEvent = curr.time;
+                return acc;
+            }, {});
+        }
+
+        function updateStatsTable() {
+            updateRangeSummary();
+            const statsBody = document.querySelector('#stats-table tbody');
+            statsBody.innerHTML = ''; 
+            
+            const dailyStats = getDailyStats();
+            const sortedDates = Object.keys(dailyStats).sort().reverse();
+            const lang = document.documentElement.getAttribute('data-lang') || 'vi';
+            const langData = translations[lang];
+
+            if (Object.keys(dailyStats).length === 0) {
+                statsBody.innerHTML = `<tr><td colspan="4" style="text-align: center; color: var(--text-secondary);">${langData['no_data']}</td></tr>`;
+                return;
+            }
+            
+            sortedDates.forEach(dateKey => {
+                const stats = dailyStats[dateKey];
+                const row = statsBody.insertRow();
+                row.insertCell().textContent = fmtDay(dateKey);
+                row.insertCell().textContent = stats.count;
+                row.insertCell().textContent = stats.fast + ' / ' + stats.slow;
+                row.insertCell().textContent = new Date(stats.lastEvent).toLocaleTimeString('vi-VN');
+            });
+        }
+        
+        // --- Logic Thống kê: Biểu đồ Cột ---
+        function updateFallChart() {
+            const box = document.getElementById('chart-container');
+            if (statsRange === 1) {            // "Hôm nay": chỉ cần biểu đồ theo giờ
+                box.style.display = 'none';
+                if (fallChart) { fallChart.destroy(); fallChart = null; }
+                return;
+            }
+            box.style.display = '';
+            const dailyStats = getDailyStats();
+            const sortedDates = rangeKeys();   // đủ N ngày, ngày không có ca = 0
+
+            const labels = sortedDates.map(k => k.slice(8) + '/' + k.slice(5, 7));
+            const dataCounts = sortedDates.map(date => dailyStats[date] ? dailyStats[date].count : 0);
+
+            const ctx = document.getElementById('fallChart').getContext('2d');
+            const lang = document.documentElement.getAttribute('data-lang') || 'vi';
+            const langData = translations[lang];
+            
+            if (fallChart) {
+                fallChart.destroy();
+            }
+            
+            fallChart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: langData['table_count'],
+                        data: dataCounts,
+                        backgroundColor: (context) => {
+                            const chart = context.chart;
+                            const {ctx, chartArea} = chart;
+                            if (!chartArea) return;
+                            const gradient = ctx.createLinearGradient(0, chartArea.bottom, 0, chartArea.top);
+                            gradient.addColorStop(0, 'rgba(220, 53, 69, 0.8)');
+                            gradient.addColorStop(1, 'rgba(255, 193, 7, 0.8)');
+                            return gradient;
+                        },
+                        borderColor: '#dc3545',
+                        borderWidth: 1
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            title: {
+                                display: true,
+                                text: langData['chart_y_axis']
+                            },
+                            ticks: {
+                                precision: 0
+                            }
+                        },
+                        x: {
+                            title: {
+                                display: true,
+                                text: langData['chart_x_axis']
+                            }
+                        }
+                    },
+                    plugins: {
+                        legend: {
+                            display: false
+                        },
+                        title: {
+                            display: true,
+                            text: langData['chart_title_n'].replace('{n}', statsRange),
+                            font: {
+                                size: 16
+                            }
+                        }
+                    }
+                }
+            });
+        }
+        
+        // --- Biểu đồ theo giờ trong ngày (cột chồng: Nhanh / Từ từ) ---
+        function updateHourChart() {
+            const lang = document.documentElement.getAttribute('data-lang') || 'vi';
+            const L = translations[lang];
+            const fast = new Array(24).fill(0), slow = new Array(24).fill(0), other = new Array(24).fill(0);
+            fallHistory.forEach(h => {
+                if (h.status === 'Bao nham' || !inRange(h)) return;   // báo nhầm / ngoài khoảng
+                const hr = new Date(h.time).getHours();       // giờ địa phương của trình duyệt
+                if (h.kind === 'fast') fast[hr]++;
+                else if (h.kind === 'slow') slow[hr]++;
+                else other[hr]++;
+            });
+            const pad = n => String(n).padStart(2, '0');
+            const total = fast.map((v, i) => v + slow[i] + other[i]);
+            const max = Math.max(...total);
+            let peak = '';
+            if (max > 0) {
+                const i = total.indexOf(max);
+                peak = ' — ' + L['hour_peak'] + pad(i) + ':00–' + pad((i + 1) % 24) + ':00 (' + max + ')';
+            }
+            const datasets = [
+                { label: L['kind_fast'], data: fast, backgroundColor: 'rgba(220, 53, 69, 0.85)' },
+                { label: L['kind_slow'], data: slow, backgroundColor: 'rgba(255, 193, 7, 0.9)' }
+            ];
+            if (other.some(v => v > 0)) {
+                datasets.push({ label: L['kind_unknown'], data: other, backgroundColor: 'rgba(150, 150, 150, 0.7)' });
+            }
+            if (hourChart) hourChart.destroy();
+            hourChart = new Chart(document.getElementById('hourChart').getContext('2d'), {
+                type: 'bar',
+                data: { labels: total.map((_, i) => pad(i)), datasets: datasets },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        x: { stacked: true, title: { display: true, text: L['hour_axis'] } },
+                        y: { stacked: true, beginAtZero: true, ticks: { precision: 0 },
+                             title: { display: true, text: L['chart_y_axis'] } }
+                    },
+                    plugins: {
+                        legend: { display: true },
+                        title: { display: true, text: L['hour_chart_title'] + ' (' + L['range_' + statsRange] + ')' + peak, font: { size: 16 } }
+                    }
+                }
+            });
+        }
+
+        function openImageModal(src) {
+            document.getElementById('img-modal-pic').src = src;
+            document.getElementById('img-modal').classList.add('show');
+        }
+        function closeImageModal(ev) {
+            if (!ev || ev.target.id === 'img-modal' || ev.target.id === 'img-modal-close') {
+                document.getElementById('img-modal').classList.remove('show');
+            }
+        }
+
+        // --- Các hàm tiện ích ---
+        function downloadImage(imageUrl) {
+            const a = document.createElement('a');
+            a.href = imageUrl;
+            a.download = 'fall_alert_demo_' + new Date().toISOString().replace(/[:.]/g, '-') + '.svg';
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+        }
+
+        function filterEvents() {
+            const selectedDate = document.getElementById('date-filter').value;
+            const items = document.querySelectorAll('.alert-item');
+
+            items.forEach(item => {
+                const itemDate = item.dataset.date;
+                
+                if (!selectedDate || selectedDate === itemDate) {
+                    item.classList.remove('hidden-by-filter');
+                } else {
+                    item.classList.add('hidden-by-filter');
+                }
+            });
+        }
+        
+        // Logic Chuyển đổi Chế độ Tối/Sáng
+        document.addEventListener('DOMContentLoaded', () => {
+            const toggle = document.getElementById('theme-toggle');
+            
+            if (!toggle) return; 
+
+            // Tải trạng thái theme
+            if (localStorage.getItem('theme') === 'dark-mode') {
+                toggle.checked = true;
+            } else {
+                if (!localStorage.getItem('theme')) {
+                    localStorage.setItem('theme', '');
+                }
+            }
+            
+            // Tải trạng thái ngôn ngữ và cập nhật giao diện
+            const initialLang = document.documentElement.getAttribute('data-lang') || 'vi';
+            document.getElementById(`lang-${initialLang}`).classList.add('active');
+            updateTextContent(initialLang); // Cập nhật chữ lần đầu
+            
+            // Khởi tạo kết nối demo ngay khi tải trang
+            DemoBackend.triggerConnect();
+            if (!socket.connected) {
+                const lang = document.documentElement.getAttribute('data-lang') || 'vi';
+                const langData = translations[lang];
+                setSystemStatus('error', langData['status_error'], langData['details_error']);
+            }
+
+            // Xử lý sự kiện Theme
+            toggle.addEventListener('change', function() {
+                if (toggle.checked) {
+                    document.documentElement.classList.add('dark-mode');
+                    localStorage.setItem('theme', 'dark-mode');
+                } else {
+                    document.documentElement.classList.remove('dark-mode');
+                    localStorage.setItem('theme', ''); 
+                }
+            });
+        });
+    </script>
+</body>
+</html>
